@@ -246,8 +246,7 @@ New files (in `site/`, mirroring repo paths):
 - `app/community.css` — hard-coded dark leftovers updated to paper.
 - `app/(community)/team/page.tsx` — meta "OPERATORS" → "THE ROSTER".
 - `components/home/HomePage.tsx` — the new homepage (server).
-- `components/home/HomeHeader.tsx` — masthead + mobile menu (client,
-  minimal).
+- `components/ui/SiteHeader.tsx` — masthead and mobile menu shared by the homepage and community pages.
 - `backend/content/default.json` — restructured to the new sections
   (hero, results, team, writeups, about, contact…), same real items;
   `updates` section removed (it duplicated results); empty

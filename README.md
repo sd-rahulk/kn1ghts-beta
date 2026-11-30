@@ -35,7 +35,7 @@ The homepage is the front page of a newspaper printed the morning after the seas
 
 ### Homepage
 
-File: `components/home/HomePage.tsx` (server component) + `components/home/HomeHeader.tsx` (client, mobile menu only)
+`components/home/HomePage.tsx` renders the homepage and uses `components/ui/SiteHeader.tsx` for the masthead and mobile menu shared with community pages.
 
 Pattern notes: the hero is a masthead, a kicker carrying the CTFtime source, one factual headline, a standfirst, and the four first-place finishes as a scoreboard. Results are a real `<table>` (stacked labelled rows below 720px). The roster is a table-like list with initials monograms — no portrait cards, no stock photos. Empty sections (events, weekly challenge, blog teasers) render only when platform data exists; there are no filler sections.
 

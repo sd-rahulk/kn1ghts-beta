@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import type { CSSProperties } from "react";
-import { HomeHeader } from "@/components/home/HomeHeader";
+import { SiteHeader } from "@/components/ui/SiteHeader";
 import { Ticker } from "@/components/home/Ticker";
 import { resolvePosterHref } from "@/components/home/posterLinks";
 import type { SiteContent, SiteSection } from "@/backend/lib/schema";
@@ -137,7 +137,7 @@ export function HomePage({
         {data.settings.labels.skipContent}
       </a>
       <div className="scroll-progress" aria-hidden="true" />
-      <HomeHeader site={data} />
+      <SiteHeader settings={data.settings} homeHref={hero ? `#${hero.id}` : "#main"} />
       <main id="main" tabIndex={-1}>
         {hero && (
           <header className="hero poster-hero" id={hero.id}>

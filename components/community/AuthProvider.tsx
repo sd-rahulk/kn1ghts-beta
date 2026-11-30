@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { onIdTokenChanged, signOut, type User } from "firebase/auth";
+import type { User } from "firebase/auth";
 import type { PublicProfile } from "@/backend/lib/schema";
 import { clientAuth } from "@/lib/firebase-client";
 
@@ -24,20 +24,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await fetch("/api/platform/profile", { cache: "no-store", headers: { Authorization: `Bearer ${await current.getIdToken()}` } });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Unable to load your account.");
-    setProfile(data.profile ?? null);
+    if (auth.currentUser === current) setProfile(data.profile ?? null);
   }, []);
   useEffect(() => {
-    let unsubscribe = () => {};
+    let cancelled = false;
+    let revision = 0;
+    let previousVerifiedUserId: string | undefined;
+    let unsubscribe: (() => void) | undefined;
     void clientAuth().then((auth) => {
-      unsubscribe = onIdTokenChanged(auth, (next) => {
-        setUser(next); setError("");
-        if (!next) { setProfile(null); setLoading(false); return; }
-        void refreshProfile().catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to load your account.")).finally(() => setLoading(false));
+      if (cancelled) return;
+      unsubscribe = auth.onIdTokenChanged((next) => {
+        const currentRevision = ++revision;
+        const verifiedUserId = next?.emailVerified ? next.uid : undefined;
+        const changedUser = verifiedUserId !== previousVerifiedUserId;
+        previousVerifiedUserId = verifiedUserId;
+        setUser(next);
+        setError("");
+        if (changedUser) setProfile(null);
+        if (!verifiedUserId) {
+          setLoading(false);
+          return;
+        }
+        if (changedUser) setLoading(true);
+        void refreshProfile().catch((reason) => {
+          if (!cancelled && currentRevision === revision) {
+            setError(reason instanceof Error ? reason.message : "Unable to load your account.");
+          }
+        }).finally(() => {
+          if (!cancelled && currentRevision === revision) setLoading(false);
+        });
       });
-    }).catch((reason) => { setError(reason instanceof Error ? reason.message : "Account access is unavailable."); setLoading(false); });
-    return () => unsubscribe();
+    }).catch((reason) => {
+      if (!cancelled) {
+        setError(reason instanceof Error ? reason.message : "Account access is unavailable.");
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [refreshProfile]);
-  const value = useMemo<AuthState>(() => ({ user, profile, loading, error, token, refreshProfile, logout: async () => signOut(await clientAuth()) }), [user, profile, loading, error, token, refreshProfile]);
+  const value = useMemo<AuthState>(() => ({ user, profile, loading, error, token, refreshProfile, logout: async () => (await clientAuth()).signOut() }), [user, profile, loading, error, token, refreshProfile]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

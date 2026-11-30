@@ -1,8 +1,41 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from "firebase/auth";
 import { clientAuth } from "@/lib/firebase-client";
+import { useMember } from "./AuthProvider";
+
+type AuthMode = "sign-in" | "sign-up";
+
+export function AuthScreen({ mode }: { mode: AuthMode }) {
+  const router = useRouter();
+  const { user } = useMember();
+  const verified = Boolean(user?.emailVerified);
+  const registering = mode === "sign-up";
+
+  useEffect(() => {
+    if (verified) router.replace("/account");
+  }, [verified, router]);
+
+  return (
+    <main className="community-page auth-page">
+      {verified ? <p className="form-status" role="status">Opening your account…</p> : (
+        <section className="auth-panel" aria-labelledby="auth-title">
+          <nav className="auth-tabs" aria-label="Account options">
+            <Link href="/sign-in" aria-current={registering ? undefined : "page"}>Log in</Link>
+            <Link href="/sign-up" aria-current={registering ? "page" : undefined}>Register</Link>
+          </nav>
+          <h1 id="auth-title">{registering ? "Create your account" : "Log in"}</h1>
+          <p className="auth-intro">{registering
+            ? "Choose a public handle and verify your email to join discussions and submit weekly challenge flags."
+            : "Use your verified email to access your profile, join discussions, and submit weekly challenge flags."}</p>
+          <AuthForm key={mode} mode={mode} />
+        </section>
+      )}
+    </main>
+  );
+}
 
 function messageFor(error: unknown) {
   const code = (error as { code?: string }).code;
@@ -13,8 +46,7 @@ function messageFor(error: unknown) {
   return error instanceof Error ? error.message : "The request could not be completed.";
 }
 
-export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
-  const router = useRouter();
+function AuthForm({ mode }: { mode: AuthMode }) {
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [handle, setHandle] = useState("");
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [error, setError] = useState(false), [needsVerification, setNeedsVerification] = useState(false);
   async function submit(event: FormEvent) {
@@ -33,7 +65,6 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       } else {
         const result = await signInWithEmailAndPassword(auth, email.trim(), password);
         if (!result.user.emailVerified) { setNeedsVerification(true); setMessage("Verify your email before participating. You can send a new verification link below."); return; }
-        router.replace("/account"); router.refresh();
       }
     } catch (reason) { setError(true); setMessage(messageFor(reason)); }
     finally { setBusy(false); }
@@ -52,10 +83,10 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     finally { setBusy(false); }
   }
   return <form className="community-form" onSubmit={submit} aria-busy={busy}>
-    {mode === "sign-up" && <label>PUBLIC HANDLE<input value={handle} onChange={(event) => setHandle(event.target.value)} minLength={3} maxLength={24} pattern="[A-Za-z0-9_-]+" autoComplete="nickname" required placeholder="0xhandle" /></label>}
+    {mode === "sign-up" && <label>PUBLIC HANDLE<input value={handle} onChange={(event) => setHandle(event.target.value)} minLength={3} maxLength={24} pattern={"[A-Za-z0-9_\\-]+"} autoComplete="nickname" required placeholder="0xhandle" /></label>}
     <label>EMAIL<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" maxLength={254} required /></label>
     <label>PASSWORD<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "sign-up" ? "new-password" : "current-password"} minLength={8} maxLength={128} required /></label>
-    <button disabled={busy}>{busy ? "WORKING…" : mode === "sign-up" ? "CREATE ACCOUNT" : "SIGN IN"}</button>
+    <button className="auth-submit" disabled={busy}>{busy ? "WORKING…" : mode === "sign-up" ? "CREATE ACCOUNT" : "LOG IN"}</button>
     {needsVerification && <button type="button" onClick={resend} disabled={busy}>SEND VERIFICATION EMAIL</button>}
     {mode === "sign-in" && <button className="text-action" type="button" onClick={reset} disabled={busy}>RESET PASSWORD</button>}
     <p className={`form-status${error ? " error" : ""}`} role="status">{message}</p>
